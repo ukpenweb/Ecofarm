@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Eco-Farm — Smart Farm Companion</title>
+
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="" crossorigin=""/>
+
+<style>
+  :root{
+    --primary:#0f7a3a; --accent:#38b169; --muted:#6b7280; --bg:#f5f7f6;
+    --card:#fff;
+  }
+  *{box-sizing:border-box;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,'Poppins',sans-serif}
+  body{margin:0;background:var(--bg);color:#1f2937}
+  header{
+    background:linear-gradient(90deg,var(--primary),var(--accent));
+    color:white;padding:14px 18px;
+    display:flex;align-items:center;justify-content:space-between;
+  }
+  .brand{font-weight:700;font-size:1.15rem;letter-spacing:0.6px}
+  .top-actions{display:flex;gap:10px;align-items:center}
+  .btn{background:rgba(255,255,255,0.12);color:white;border:0;padding:8px 12px;border-radius:8px;cursor:pointer}
+  .container{max-width:980px;margin:18px auto;padding:0 14px}
+  nav.tabs{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+  nav.tabs button{background:var(--card);border:1px solid #e6e9e8;padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:600;color:var(--primary)}
+  nav.tabs button.active{background:linear-gradient(90deg,#eef9f0,#fff);box-shadow:0 6px 18px rgba(15,122,58,0.08)}
+  .card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 6px 20px rgba(15,122,58,0.06);margin-bottom:14px}
+  .row{display:flex;gap:14px}
+  .col{flex:1}
+  .small{font-size:0.9rem;color:var(--muted)}
+  input,select,textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #e6e9e8;font-size:0.95rem}
+  .action{background:var(--primary);color:white;border:0;padding:10px 12px;border-radius:8px;cursor:pointer;font-weight:700}
+  .chat-box{height:260px;overflow:auto;padding:8px;border-radius:8px;border:1px solid #eef2f1;background:#fbfdfb}
+  .msg{margin:8px 0;padding:8px;border-radius:8px;max-width:82%}
+  .msg.user{margin-left:auto;background:linear-gradient(90deg,#dff7e6,#fff);border:1px solid #d2f1d9;color:#064e2a}
+  .msg.ai{background:#fff;border:1px solid #eef2f1;color:#123}
+  #map{height:360px;border-radius:8px;border:1px solid #e6e9e8}
+  .inline{display:flex;gap:8px;align-items:center}
+  .muted{color:var(--muted);font-size:0.92rem}
+  .record{border-left:4px solid var(--primary);padding:8px;margin-bottom:8px;background:#fbfdfb;border-radius:6px}
+  footer{max-width:980px;margin:20px auto;color:var(--muted);padding:0 14px;text-align:center}
+  @media(max-width:820px){
+    .row{flex-direction:column}
+    header{flex-direction:column;gap:10px;align-items:flex-start}
+    .top-actions{width:100%;justify-content:space-between}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">Eco-Farm</div>
+  <div class="top-actions">
+    <div class="muted">Professional farm companion</div>
+    <button class="btn" onclick="showSection('dashboard')">Dashboard</button>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- navigation tabs -->
+  <nav class="tabs card" id="tabs">
+    <button class="active" data-sec="dashboard">Dashboard</button>
+    <button data-sec="assistant">AI Assistant</button>
+    <button data-sec="weather">Weather</button>
+    <button data-sec="map">Map</button>
+    <button data-sec="records">Records</button>
+    <button data-sec="market">Market</button>
+    <button data-sec="settings">Settings</button>
+  </nav>
+
+  <!-- Dashboard -->
+  <section id="dashboard" class="card">
+    <div class="row">
+      <div class="col">
+        <h3 style="margin:0">Welcome, Farmer</h3>
+        <p class="small">Eco-Farm helps you choose planting time, fertilizer schedule, and keeps farm records.</p>
+        <div style="margin-top:12px" class="row">
+          <div class="card col small">
+            <div style="font-weight:700">Weather</div>
+            <div id="dash-weather" class="muted">No city chosen</div>
+          </div>
+          <div class="card col small">
+            <div style="font-weight:700">Records</div>
+            <div id="dash-records" class="muted">0 saved</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="width:260px">
+        <div class="card small">
+          <div style="font-weight:700">Quick Actions</div>
+          <div style="margin-top:8px" class="inline">
+            <input id="quick-crop" placeholder="Crop (e.g. Maize)" />
+            <button class="action" onclick="quickAdd()">Add</button>
+          </div>
+          <div style="margin-top:8px" class="small muted">Add simple crop record quickly</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- AI Assistant -->
+  <section id="assistant" class="card" style="display:none">
+    <h3 style="margin-top:0">AI Assistant</h3>
+    <div class="chat-box" id="chat">
+      <div class="msg ai">Hello! Ask me about planting, fertilizer, pests, or weather.</div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <input id="chat-input" placeholder="e.g. When should I plant maize?" />
+      <button class="action" onclick="chatSend()">Send</button>
+    </div>
+    <div class="small muted" style="margin-top:8px">Tip: Ask "plant maize", "fertilizer for cassava", or "weather in Calabar".</div>
+  </section>
+
+  <!-- Weather -->
+  <section id="weather" class="card" style="display:none">
+    <h3 style="margin-top:0">Weather Forecast</h3>
+    <div class="row">
+      <div class="col">
+        <input id="weather-city" placeholder="Enter city (e.g. Calabar)" />
+      </div>
+      <div style="width:160px">
+        <button class="action" onclick="fetchWeather()">Get Weather</button>
+      </div>
+    </div>
+    <div id="weather-result" style="margin-top:12px"></div>
+  </section>
+
+  <!-- Map -->
+  <section id="map" class="card" style="display:none">
+    <h3 style="margin-top:0">Farm Map (OpenStreetMap)</h3>
+    <div class="row">
+      <div class="col">
+        <div class="inline" style="margin-bottom:8px">
+          <input id="place-search" placeholder="Search place or address" />
+          <button class="action" onclick="geocode()">Search</button>
+          <button class="action" style="background:#2b6b3a" onclick="locateMe()">Locate me</button>
+        </div>
+        <div id="map"></div>
+        <div class="small muted" style="margin-top:8px">Click map to add a farm marker. Click marker to save to records.</div>
+      </div>
+      <div style="width:300px">
+        <div class="card small" id="map-info">
+          <div style="font-weight:700">Selected Marker</div>
+          <div id="marker-coords" class="muted">None</div>
+          <input id="farm-name" placeholder="Farm name (optional)" style="margin-top:8px"/>
+          <button class="action" onclick="saveMarkerToRecords()">Save to Records</button>
+        </div>
+        <div class="card small" style="margin-top:12px">
+          <div style="font-weight:700">Saved Markers</div>
+          <div id="markers-list" class="muted">No markers</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Records -->
+  <section id="records" class="card" style="display:none">
+    <h3 style="margin-top:0">Farm Records</h3>
+    <div style="margin-bottom:8px" class="row">
+      <div class="col">
+        <input id="rec-crop" placeholder="Crop name (e.g. Maize)" />
+        <input id="rec-area" type="number" placeholder="Area (ha)" />
+        <input id="rec-yield" type="number" placeholder="Yield (kg)" />
+        <textarea id="rec-notes" placeholder="Notes (fertilizer, date, etc.)"></textarea>
+      </div>
+      <div style="width:160px">
+        <button class="action" style="width:100%;height:48px" onclick="addRecord()">Save Record</button>
+      </div>
+    </div>
+    <div id="records-list"></div>
+  </section>
+
+  <!-- Market -->
+  <section id="market" class="card" style="display:none">
+    <h3 style="margin-top:0">Market Insights</h3>
+    <div class="row">
+      <div class="col">
+        <div class="card small"><strong>Maize:</strong> ₦250/kg <span class="small muted">(local sample)</span></div>
+        <div class="card small" style="margin-top:8px"><strong>Cassava:</strong> ₦150/kg <span class="small muted">(local sample)</span></div>
+      </div>
+      <div style="width:260px">
+        <div class="card small">
+          <div style="font-weight:700">Sell Suggestion</div>
+          <div class="muted">Based on price trends, consider selling cassava within 2 weeks if transport is available.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Settings -->
+  <section id="settings" class="card" style="display:none">
+    <h3 style="margin-top:0">Settings & Data</h3>
+    <div class="small muted">Local storage is used to save records on this device. You can export or clear data below.</div>
+    <div style="margin-top:12px" class="row">
+      <div class="col">
+        <button class="action" onclick="exportData()">Export Data (JSON)</button>
+      </div>
+      <div style="width:180px">
+        <button class="action" style="background:#c22" onclick="clearData()">Clear All</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<footer>© 2025 Eco-Farm • Built-in map (OpenStreetMap) • Works offline for records</footer>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="" crossorigin=""></script>
+
+<script>
+/* -------------------------
+   Helper: sections & tabs
+   ------------------------- */
+const tabs = document.querySelectorAll('#tabs button');
+tabs.forEach(b => b.addEventListener('click', e => {
+  tabs.forEach(x=>x.classList.remove('active')); b.classList.add('active');
+  const sec = b.getAttribute('data-sec'); showSection(sec);
+}));
+function showSection(id){
+  document.querySelectorAll('section').forEach(s=>s.style.display='none');
+  const el = document.getElementById(id);
+  if(el) el.style.display='block';
+  // Refresh map size if map visible
+  if(id==='map' && map) setTimeout(()=>map.invalidateSize(),300);
+}
+
+/* -------------------------
+   Simple AI chat (rule-based)
+   Replaceable with LLM calls
+   ------------------------- */
+function chatSend(){
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if(!text) return;
+  addChat('user', text);
+  input.value='';
+  // basic replies
+  const t = text.toLowerCase();
+  let reply = "I'm learning — try asking about planting windows, fertilizer, or weather.";
+  if(t.includes('plant')) reply = "Planting depends on rainfall. Check Weather tab and aim for 20–40mm rain in first 7 days after sowing.";
+  else if(t.includes('fertilizer')) reply = "Starter NPK at planting and top-dress with urea depending on crop stage. Tell me the crop for specifics.";
+  else if(t.includes('maize')) reply = "For maize: NPK 15-15-15 at planting, urea 3–4 weeks after germination. Use well-drained seedbed.";
+  else if(t.includes('weather')) reply = "Visit the Weather tab and enter your city (e.g. Calabar).";
+  else if(t.includes('help')) reply = "I can help with: planting, fertilizer, weather, and records. Try: 'When to plant maize?'.";
+  setTimeout(()=>addChat('ai', reply), 500);
+}
+function addChat(kind, text){
+  const box = document.getElementById('chat');
+  const div = document.createElement('div');
+  div.className = 'msg ' + (kind==='user' ? 'user' : 'ai');
+  div.textContent = text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+/* -------------------------
+   Weather (OpenWeatherMap)
+   Replace API key to enable
+   ------------------------- */
+const OPENWEATHER_API_KEY = 'OPENWEATHER_API_KEY'; // <-- put your API key here
+async function fetchWeather(){
+  const city = document.getElementById('weather-city').value.trim();
+  const resDiv = document.getElementById('weather-result');
+  if(!city){ alert('Enter a city'); return; }
+  if(!OPENWEATHER_API_KEY || OPENWEATHER_API_KEY==='OPENWEATHER_API_KEY'){
+    resDiv.innerHTML = '<div class="card small">Please add an OpenWeather API key in the code to enable live weather.</div>'; return;
+  }
+  resDiv.innerHTML = '<div class="muted">Loading...</div>';
+  try{
+    const url = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&appid=${OPENWEATHER_API_KEY}&units=metric`;
+    const r = await fetch(url);
+    const data = await r.json();
+    if(data.cod !== 200) throw new Error(data.message || 'Unable to fetch');
+    const html = `<div><strong>${data.name}</strong> — ${data.weather[0].description}<br/>
+      🌡 Temp: ${data.main.temp} °C • 💧 Humidity: ${data.main.humidity}% • 💨 Wind: ${data.wind.speed} m/s</div>`;
+    resDiv.innerHTML = html;
+    document.getElementById('dash-weather').textContent = `${data.name}: ${data.weather[0].description}, ${data.main.temp}°C`;
+  }catch(err){
+    resDiv.innerHTML = `<div class="muted">Error: ${err.message}</div>`;
+  }
+}
+
+/* -------------------------
+   Records: localStorage persistence
+   ------------------------- */
+const STORAGE_KEY = 'eco_farm_records_v1';
+let records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+function persist(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); renderRecords(); updateDash(); }
+function addRecord(){
+  const crop = document.getElementById('rec-crop').value.trim();
+  const area = document.getElementById('rec-area').value.trim();
+  const yld = document.getElementById('rec-yield').value.trim();
+  const notes = document.getElementById('rec-notes').value.trim();
+  if(!crop || !area || !yld){ alert('Please fill crop, area and yield'); return; }
+  const rec = { id:Date.now(), crop, area:Number(area), yield:Number(yld), notes, created:new Date().toISOString() };
+  records.unshift(rec); persist();
+  document.getElementById('rec-crop').value=''; document.getElementById('rec-area').value=''; document.getElementById('rec-yield').value=''; document.getElementById('rec-notes').value='';
+}
+function quickAdd(){
+  const c = document.getElementById('quick-crop').value.trim();
+  if(!c) return alert('Enter crop name'); records.unshift({id:Date.now(), crop:c, area:null, yield:null, notes:'quick add', created:new Date().toISOString()}); persist(); document.getElementById('quick-crop').value='';
+}
+function renderRecords(){
+  const list = document.getElementById('records-list'); list.innerHTML = '';
+  if(records.length===0){ list.innerHTML = '<div class="muted">No records yet</div>'; document.getElementById('dash-records').textContent = '0 saved'; return; }
+  records.forEach(r=>{
+    const div = document.createElement('div'); div.className='record';
+    div.innerHTML = `<div style="font-weight:700">${r.crop || '—'}</div>
+      <div class="muted">${r.area!==null? r.area+' ha':''} ${r.yield!==null? ' • '+r.yield+' kg':''}</div>
+      <div style="margin-top:6px">${r.notes || ''}</div>
+      <div class="small muted" style="margin-top:6px">Saved: ${new Date(r.created).toLocaleString()}</div>
+    `;
+    list.appendChild(div);
+  });
+  document.getElementById('dash-records').textContent = `${records.length} saved`;
+}
+function exportData(){
+  const data = JSON.stringify(records, null, 2);
+  const blob = new Blob([data], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='eco-farm-records.json'; a.click(); URL.revokeObjectURL(url);
+}
+function clearData(){
+  if(!confirm('Clear all saved data?')) return;
+  records=[]; persist();
+}
+
+/* -------------------------
+   Map / Leaflet + Nominatim geocode
+   ------------------------- */
+let map, markersLayer, selectedMarker;
+function initMap(){
+  map = L.map('map', {center:[5.0,8.0], zoom:6});
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    maxZoom:19, attribution:'© OpenStreetMap'
+  }).addTo(map);
+  markersLayer = L.layerGroup().addTo(map);
+
+  // click to place a marker
+  map.on('click', function(e){
+    placeMarker(e.latlng);
+  });
+
+  // load stored markers
+  loadMarkersFromRecords();
+}
+function placeMarker(latlng){
+  // remove previous temp marker
+  if(selectedMarker && selectedMarker._isTemp) markersLayer.removeLayer(selectedMarker);
+  const m = L.marker(latlng, {draggable:true}).addTo(markersLayer);
+  m._isTemp = true;
+  selectedMarker = m;
+  updateMapInfo(latlng);
+  m.on('dragend', ()=> updateMapInfo(m.getLatLng()));
+  m.on('click', ()=> updateMapInfo(m.getLatLng()));
+}
+function updateMapInfo(latlng){
+  document.getElementById('marker-coords').textContent = `Lat: ${latlng.lat.toFixed(6)}, Lon: ${latlng.lng.toFixed(6)}`;
+  document.getElementById('markers-list').textContent = 'Click "Save to Records" to store marker location';
+  // store last coords for saving
+  selectedMarker.__coords = latlng;
+}
+async function geocode(){
+  const q = document.getElementById('place-search').value.trim();
+  if(!q) return alert('Enter place to search');
+  const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}`;
+  try{
+    const r = await fetch(url,{headers:{'Accept':'application/json'}});
+    const data = await r.json();
+    if(!data || data.length===0) return alert('No results');
+    const top = data[0];
+    const lat = parseFloat(top.lat), lon = parseFloat(top.lon);
+    map.setView([lat,lon],14);
+    placeMarker({lat, lng:lon});
+  }catch(err){ alert('Search failed'); }
+}
+function locateMe(){
+  if(!navigator.geolocation) return alert('Geolocation not supported');
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const lat = pos.coords.latitude, lon = pos.coords.longitude;
+    map.setView([lat,lon],15);
+    placeMarker({lat,lng:lon});
+  }, err=> alert('Unable to get location: '+err.message));
+}
+function saveMarkerToRecords(){
+  if(!selectedMarker || !selectedMarker.__coords) return alert('No marker selected');
+  const name = document.getElementById('farm-name').value.trim() || 'My Farm';
+  const lat = selectedMarker.__coords.lat, lon = selectedMarker.__coords.lng;
+  // save into records as a special type
+  records.unshift({ id:Date.now(), crop:'Location: '+name, area:null, yield:null, notes:`marker|${lat}|${lon}`, created:new Date().toISOString()});
+  persist();
+  // convert temp marker into permanent marker
+  selectedMarker._isTemp = false;
+  selectedMarker.bindPopup(`<strong>${name}</strong><br/>Lat:${lat.toFixed(5)}<br/>Lon:${lon.toFixed(5)}`);
+  document.getElementById('farm-name').value='';
+  document.getElementById('markers-list').textContent = 'Saved markers are available in Records';
+}
+function loadMarkersFromRecords(){
+  markersLayer.clearLayers();
+  records.forEach(r=>{
+    if(r.notes && r.notes.startsWith('marker|')){
+      const parts = r.notes.split('|');
+      const lat = parseFloat(parts[1]), lon = parseFloat(parts[2]);
+      if(!isNaN(lat) && !isNaN(lon)){
+        const m = L.marker([lat,lon]).addTo(markersLayer);
+        m.bindPopup(`<strong>${r.crop}</strong><br/>${r.notes.includes('marker')? 'lat:'+lat.toFixed(5+'') : ''}`);
+      }
+    }
+  });
+  document.getElementById('markers-list').textContent = markersLayer.getLayers().length ? `${markersLayer.getLayers().length} saved` : 'No markers';
+}
+
+/* -------------------------
+   Init
+   ------------------------- */
+window.addEventListener('load', ()=>{
+  initMap();
+  renderRecords();
+  // attach initial section
+  showSection('dashboard');
+  // whenever records change, reload markers
+  const origPersist = persist;
+  persist = function(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); renderRecords(); updateDash(); loadMarkersFromRecords(); };
+});
+
+/* -------------------------
+   Utility / UI updates
+   ------------------------- */
+function updateDash(){ document.getElementById('dash-records').textContent = `${records.length} saved`; loadMarkersFromRecords(); }
+function saveMarkerInRecordExample(){ /* placeholder if needed */ }
+</script>
+
+</body>
+</html>
